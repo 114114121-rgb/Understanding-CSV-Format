@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四個年級學生人數統計 (讀取 CSV)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --success-bg: #ecfdf5;
+      --success-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 32px 16px;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .file-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background-color: #fff;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+      background-color: #f8fafc;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-success {
+      background-color: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #a7f3d0;
+    }
+
+    .status-warn {
+      background-color: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #fde68a;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .stat-sub {
+      font-size: 0.82rem;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 16px;
+      color: #0f172a;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 320px;
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      background-color: #f8fafc;
+    }
+
+    td.num, th.num {
+      text-align: right;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>四個年級學生人數統計</h1>
+        <p>自動讀取同目錄下的 <code>08-02.csv</code> 或手動選擇 CSV 檔案繪製長條圖</p>
+      </div>
+      <div class="file-controls">
+        <button class="btn btn-outline" id="reloadBtn" type="button">重新讀取 08-02.csv</button>
+        <label class="btn btn-primary" for="csvFileInput">選擇本機 CSV 檔案</label>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner status-warn">
+      <span id="statusText">正在嘗試讀取 08-02.csv...</span>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">全校總人數</div>
+        <div class="stat-value" id="totalCount">-</div>
+        <div class="stat-sub">共 4 個年級統計</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">平均每學年人數</div>
+        <div class="stat-value" id="avgCount">-</div>
+        <div class="stat-sub">四捨五入至小數點後一位</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">人數最多之年級</div>
+        <div class="stat-value" id="maxGrade">-</div>
+        <div class="stat-sub" id="maxGradeSub">-</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="card">
+        <h2>各年級人數長條圖</h2>
+        <div class="chart-wrapper">
+          <canvas id="gradeChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>CSV 原始數據明細</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>年級</th>
+              <th class="num">人數</th>
+              <th class="num">佔比</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody">
+            <tr>
+              <td colspan="3" style="text-align:center; color:#64748b;">尚未載入資料</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let chartInstance = null;
+
+    // 註冊數值標籤外掛（在長條頂端顯示人數）
+    const barLabelPlugin = {
+      id: 'barLabelPlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = 'bold 13px "Microsoft JhengHei", sans-serif';
+        ctx.fillStyle = '#1e293b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        chart.getDatasetMeta(0).data.forEach((bar, index) => {
+          const value = chart.data.datasets[0].data[index];
+          ctx.fillText(value + ' 人', bar.x, bar.y - 6);
+        });
+        ctx.restore();
+      }
+    };
+
+    // 解析 CSV 文字
+    function parseCSV(text) {
+      const cleanText = text.replace(/^\uFEFF/, '').trim();
+      const lines = cleanText.split(/\r?\n/).filter(line => line.trim() !== '');
+      if (lines.length < 2) {
+        throw new Error('CSV 內容不足，請確認包含標題列與數據列。');
+      }
+
+      const records = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(item => item.trim());
+        if (cols.length >= 2) {
+          const grade = cols[0];
+          const count = Number(cols[1]);
+          if (grade && !Number.isNaN(count)) {
+            records.push({ grade, count });
+          }
+        }
+      }
+
+      if (records.length === 0) {
+        throw new Error('無法解析有效的年級與人數數據。');
+      }
+      return records;
+    }
+
+    // 更新畫面與長條圖
+    function renderDashboard(records, sourceName) {
+      const labels = records.map(r => r.grade);
+      const values = records.map(r => r.count);
+      const total = values.reduce((sum, v) => sum + v, 0);
+      const avg = (total / records.length).toFixed(1);
+      const maxRecord = records.reduce((max, cur) => (cur.count > max.count ? cur : max), records[0]);
+
+      document.getElementById('totalCount').textContent = total.toLocaleString() + ' 人';
+      document.getElementById('avgCount').textContent = avg + ' 人';
+      document.getElementById('maxGrade').textContent = maxRecord.grade;
+      document.getElementById('maxGradeSub').textContent =
+        `${maxRecord.count.toLocaleString()} 人（佔 ${((maxRecord.count / total) * 100).toFixed(1)}%）`;
+
+      // 更新表格
+      const tbody = document.getElementById('dataTableBody');
+      tbody.innerHTML = records.map(r => {
+        const pct = total > 0 ? ((r.count / total) * 100).toFixed(1) : '0.0';
+        return `
+          <tr>
+            <td><strong>${r.grade}</strong></td>
+            <td class="num">${r.count.toLocaleString()} 人</td>
+            <td class="num"><span class="badge">${pct}%</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      // 繪製或更新長條圖
+      const ctx = document.getElementById('gradeChart').getContext('2d');
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      const maxVal = Math.max(...values);
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: '學生人數',
+            data: values,
+            backgroundColor: [
+              'rgba(37, 99, 235, 0.85)',
+              'rgba(16, 185, 129, 0.85)',
+              'rgba(245, 158, 11, 0.85)',
+              'rgba(99, 102, 241, 0.85)'
+            ],
+            borderColor: [
+              'rgb(37, 99, 235)',
+              'rgb(16, 185, 129)',
+              'rgb(245, 158, 11)',
+              'rgb(99, 102, 241)'
+            ],
+            borderWidth: 1.5,
+            borderRadius: 8,
+            maxBarThickness: 64
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: { top: 24 }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              padding: 12,
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  const pct = ((val / total) * 100).toFixed(1);
+                  return ` 人數：${val} 人（佔全校 ${pct}%）`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              suggestedMax: Math.ceil(maxVal * 1.15),
+              grid: { color: '#e2e8f0' },
+              ticks: {
+                callback: (value) => value + ' 人'
+              }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        },
+        plugins: [barLabelPlugin]
+      });
+
+      const banner = document.getElementById('statusBanner');
+      banner.className = 'status-banner status-success';
+      document.getElementById('statusText').textContent = `已成功載入「${sourceName}」，共 ${records.length} 筆年級資料。`;
+    }
+
+    // 自動 fetch 同目錄下的 08-02.csv
+    async function loadDefaultCSV() {
+      const banner = document.getElementById('statusBanner');
+      const statusText = document.getElementById('statusText');
+      try {
+        const response = await fetch('08-02.csv', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const text = await response.text();
+        const records = parseCSV(text);
+        renderDashboard(records, '08-02.csv');
+      } catch (err) {
+        banner.className = 'status-banner status-warn';
+        statusText.textContent =
+          '自動讀取 08-02.csv 失敗（若您是直接雙擊開啟本地 HTML 檔案，受限於瀏覽器本機安全性限制，請點擊右上角「選擇本機 CSV 檔案」載入 08-02.csv）。';
+      }
+    }
+
+    // 手動上傳 CSV 監聽
+    document.getElementById('csvFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const records = parseCSV(event.target.result);
+          renderDashboard(records, file.name);
+        } catch (err) {
+          alert('CSV 解析失敗：' + err.message);
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    document.getElementById('reloadBtn').addEventListener('click', loadDefaultCSV);
+
+    // 頁面載入時自動嘗試讀取 08-02.csv
+    window.addEventListener('DOMContentLoaded', loadDefaultCSV);
+  </script>
+</body>
+</html>
